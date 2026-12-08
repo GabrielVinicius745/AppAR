@@ -26,7 +26,7 @@ class SharedModelViewModel : ViewModel() {
         }
     }
 
-    /** Cada guitarra responde apenas uma vez durante a partida. */
+    /** Registra cada resposta, inclusive quando uma guitarra reaparece. */
     fun registrarResposta(arquivo: String, correta: Boolean) {
         if (_jogoEncerrado.value == true) return
         // A mesma guitarra pode reaparecer e ser respondida novamente.
