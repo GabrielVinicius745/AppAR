@@ -14,7 +14,7 @@
         app:layout_constraintEnd_toEndOf="parent" />
     <ImageView
         android:id="@+id/titleImage"
-        android:layout_width="150dp"
+        android:layout_width="115dp"
         android:layout_height="wrap_content"
         android:src="@drawable/logo_guitar_finder"
         android:adjustViewBounds="true"
@@ -27,7 +27,7 @@
         android:layout_width="0dp"
         android:layout_height="wrap_content"
         android:layout_marginHorizontal="12dp"
-        android:layout_marginTop="105dp"
+        android:layout_marginTop="125dp"
         android:background="#CC191E23"
         android:padding="10dp"
         android:text="Explore a câmera deslizando o dedo para descobrir guitarras."
