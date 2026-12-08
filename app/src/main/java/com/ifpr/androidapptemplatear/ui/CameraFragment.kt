@@ -94,6 +94,7 @@ class CameraFragment : Fragment() {
     private var arTracking = false
     private var cameraStreaming = false
 
+    // Nenhuma guitarra é exibida até o jogador explorar a tela.
     private var currentModelFile = "angus_sg.glb"
 
     private val guitarras = listOf("angus_sg.glb", "ibanez_jem_guitar.glb", "jimR_jazzmaster.glb")
@@ -191,16 +192,10 @@ class CameraFragment : Fragment() {
                 SharedModelViewModel::class.java
             ]
 
-        val selectedModel = sharedViewModel.selectedModel.value
-
-        if (!selectedModel.isNullOrBlank()) {
-            currentModelFile = selectedModel
-        } else {
-            sharedViewModel.selectModel(currentModelFile)
-        }
-
+        // A seleção anterior não deve reaparecer automaticamente ao abrir a câmera.
+        // O modelo só será carregado depois de um gesto de exploração.
         sharedViewModel.selectedModel.observe(viewLifecycleOwner) { path ->
-            if (!path.isNullOrBlank() && path != currentModelFile) {
+            if (descobertaAtual != null && !path.isNullOrBlank() && path != currentModelFile) {
                 currentModelFile = path
                 loadModel()
             }
@@ -699,6 +694,13 @@ class CameraFragment : Fragment() {
     }
 
     private fun loadModel() {
+        // Mantém a câmera sem guitarra na inicialização.
+        if (descobertaAtual == null) {
+            removeModel()
+            placeButton?.isEnabled = false
+            return
+        }
+
         val scene = sceneView ?: return
         val location = modelLocation(currentModelFile)
 
