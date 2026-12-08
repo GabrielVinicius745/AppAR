@@ -12,6 +12,8 @@ import android.view.LayoutInflater
 import android.view.MotionEvent
 import android.view.View
 import android.view.ViewGroup
+import android.widget.Button
+import android.widget.LinearLayout
 import android.widget.TextView
 import android.widget.Toast
 import androidx.appcompat.app.AlertDialog
@@ -167,29 +169,71 @@ class CameraFragment : Fragment() {
         val arquivo = descobertaAtual ?: return
         val pergunta = perguntas[arquivo] ?: return
         quizAberto = true
-        AlertDialog.Builder(requireContext())
+
+        // Monta o conteúdo manualmente para garantir que as três respostas
+        // apareçam como botões, independentemente do tema do AlertDialog.
+        val conteudo = LinearLayout(requireContext()).apply {
+            orientation = LinearLayout.VERTICAL
+            val margem = (20 * resources.displayMetrics.density).toInt()
+            setPadding(margem, margem / 2, margem, margem)
+        }
+
+        val enunciado = TextView(requireContext()).apply {
+            text = "Qual música foi escrita ou coescrita por este guitarrista?"
+            textSize = 16f
+            setTextColor(android.graphics.Color.BLACK)
+            setPadding(0, 0, 0, (12 * resources.displayMetrics.density).toInt())
+        }
+        conteudo.addView(enunciado)
+
+        val dialog = AlertDialog.Builder(requireContext())
             .setTitle("Quiz: ${pergunta.musico}")
-            .setMessage("Qual música foi escrita ou coescrita por este guitarrista?")
+            .setView(conteudo)
             .setCancelable(false)
-            .setItems(pergunta.opcoes.toTypedArray()) { _, indice ->
-                quizAberto = false
-                val correta = pergunta.opcoes[indice] == pergunta.correta
-                sharedViewModel.registrarResposta(arquivo, correta)
-                if (correta) {
-                    tocarAcerto()
-                    Toast.makeText(requireContext(), "Resposta correta! +10 pontos", Toast.LENGTH_LONG).show()
-                } else {
-                    Toast.makeText(requireContext(), "Incorreto! Era: ${pergunta.correta}", Toast.LENGTH_LONG).show()
-                }
-                descobertaAtual = null
-                investigarButton.visibility = View.GONE
-                if (sharedViewModel.jogoEncerrado.value == true) {
-                    encerrarJogo("Você errou três desafios musicais.")
-                } else {
-                    textoExploracao.text = "Continue explorando para encontrar outra guitarra."
+            .create()
+
+        pergunta.opcoes.forEach { opcao ->
+            val botao = Button(requireContext()).apply {
+                text = opcao
+                isAllCaps = false
+                setOnClickListener {
+                    dialog.dismiss()
+                    processarRespostaQuiz(arquivo, pergunta, opcao)
                 }
             }
-            .show()
+            val parametros = LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT,
+                LinearLayout.LayoutParams.WRAP_CONTENT
+            ).apply {
+                topMargin = (4 * resources.displayMetrics.density).toInt()
+                bottomMargin = (4 * resources.displayMetrics.density).toInt()
+            }
+            conteudo.addView(botao, parametros)
+        }
+
+        dialog.setOnCancelListener { quizAberto = false }
+        dialog.show()
+    }
+
+    private fun processarRespostaQuiz(arquivo: String, pergunta: Pergunta, opcao: String) {
+        quizAberto = false
+        val correta = opcao == pergunta.correta
+        sharedViewModel.registrarResposta(arquivo, correta)
+
+        if (correta) {
+            tocarAcerto()
+            Toast.makeText(requireContext(), "Resposta correta! +10 pontos", Toast.LENGTH_LONG).show()
+        } else {
+            Toast.makeText(requireContext(), "Incorreto! Era: ${pergunta.correta}", Toast.LENGTH_LONG).show()
+        }
+
+        descobertaAtual = null
+        investigarButton.visibility = View.GONE
+        if (sharedViewModel.jogoEncerrado.value == true) {
+            encerrarJogo("Você errou três desafios musicais.")
+        } else {
+            textoExploracao.text = "Continue explorando para encontrar outra guitarra."
+        }
     }
 
     private fun tocarAcerto() {
