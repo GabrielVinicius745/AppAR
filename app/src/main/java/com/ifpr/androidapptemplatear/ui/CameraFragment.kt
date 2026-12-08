@@ -173,20 +173,6 @@ class CameraFragment : Fragment() {
             }
         }
 
-        container?.setOnTouchListener { _, event ->
-            if (sharedViewModel.jogoEncerrado.value == true) return@setOnTouchListener false
-            when (event.actionMasked) {
-                MotionEvent.ACTION_DOWN -> ultimoX = event.x
-                MotionEvent.ACTION_MOVE -> {
-                    val anterior = ultimoX
-                    if (anterior != null) registrarExploracao(kotlin.math.abs(event.x - anterior))
-                    ultimoX = event.x
-                }
-                MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> ultimoX = null
-            }
-            false
-        }
-
         sharedViewModel =
             ViewModelProvider(requireActivity())[
                 SharedModelViewModel::class.java
@@ -267,7 +253,38 @@ class CameraFragment : Fragment() {
 
         overlay = layer
 
+        // A camada fica acima do PreviewView/SceneView: assim recebe o gesto
+        // mesmo quando a prévia da câmera consome os eventos de toque.
+        layer.isClickable = true
+        layer.setOnTouchListener { _, event ->
+            if (sharedViewModel.jogoEncerrado.value == true) return@setOnTouchListener true
+            when (event.actionMasked) {
+                MotionEvent.ACTION_DOWN -> {
+                    ultimoX = event.x
+                    distanciaGesto = 0f
+                    true
+                }
+                MotionEvent.ACTION_MOVE -> {
+                    val anterior = ultimoX
+                    if (anterior != null) {
+                        val deslocamento = kotlin.math.abs(event.x - anterior)
+                        registrarExploracao(deslocamento)
+                    }
+                    ultimoX = event.x
+                    true
+                }
+                MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
+                    ultimoX = null
+                    true
+                }
+                else -> true
+            }
+        }
+
         parent.findViewById<View>(R.id.titleImage)?.bringToFront()
+        parent.findViewById<View>(R.id.textExploracao)?.bringToFront()
+        parent.findViewById<View>(R.id.textVidas)?.bringToFront()
+        parent.findViewById<View>(R.id.textPontuacao)?.bringToFront()
         placeButton?.bringToFront()
     }
 
@@ -808,7 +825,8 @@ class CameraFragment : Fragment() {
         if (descobertaAtual != null || sharedViewModel.jogoEncerrado.value == true) return
         distanciaGesto += pixels
         val largura = resources.displayMetrics.widthPixels.coerceAtLeast(1)
-        val progresso = (distanciaGesto / (largura * 1.5f)).coerceIn(0f, 1f)
+        // Um deslize curto já deve contar como exploração (35% da largura).
+        val progresso = (distanciaGesto / (largura * 0.35f)).coerceIn(0f, 1f)
         textoExploracao.text = "Explore deslizando o dedo: ${(progresso * 100).toInt()}%"
         if (progresso >= 1f) {
             distanciaGesto = 0f
