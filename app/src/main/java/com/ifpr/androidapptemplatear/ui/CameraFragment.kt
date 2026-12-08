@@ -46,7 +46,7 @@ class CameraFragment : Fragment() {
     private val localizacaoController = LocalizacaoController(this)
 
     private val guitarras = listOf("angus_sg.glb", "ibanez_jem_guitar.glb", "jimR_jazzmaster.glb")
-    private var currentModelFile = "guitar_pick.glb"
+    private var currentModelFile = "angus_sg.glb"
     private var descobertaAtual: String? = null
     private var distanciaGesto = 0f
     private var ultimoX: Float? = null
