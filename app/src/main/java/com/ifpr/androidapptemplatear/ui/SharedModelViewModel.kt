@@ -28,7 +28,9 @@ class SharedModelViewModel : ViewModel() {
 
     /** Cada guitarra responde apenas uma vez durante a partida. */
     fun registrarResposta(arquivo: String, correta: Boolean) {
-        if (_jogoEncerrado.value == true || !respondidas.add(arquivo)) return
+        if (_jogoEncerrado.value == true) return
+        // A mesma guitarra pode reaparecer e ser respondida novamente.
+        respondidas.add(arquivo)
         if (correta) {
             _pontuacao.value = (_pontuacao.value ?: 0) + 10
         } else {
