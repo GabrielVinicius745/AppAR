@@ -103,6 +103,7 @@ class CameraFragment : Fragment() {
     private var ultimoX: Float? = null
     private var quizAberto = false
     private lateinit var investigarButton: ExtendedFloatingActionButton
+    private lateinit var buscarOutraButton: ExtendedFloatingActionButton
     private lateinit var textoPontos: TextView
     private lateinit var textoVidas: TextView
     private lateinit var textoExploracao: TextView
@@ -154,13 +155,16 @@ class CameraFragment : Fragment() {
         container = view.findViewById(R.id.sceneContainer)
         placeButton = view.findViewById(R.id.place)
         investigarButton = view.findViewById(R.id.investigar)
+        buscarOutraButton = view.findViewById(R.id.buscarOutra)
         textoPontos = view.findViewById(R.id.textPontuacao)
         textoVidas = view.findViewById(R.id.textVidas)
         textoExploracao = view.findViewById(R.id.textExploracao)
 
         createControls()
         investigarButton.visibility = View.GONE
+        buscarOutraButton.visibility = View.GONE
         investigarButton.setOnClickListener { abrirQuiz() }
+        buscarOutraButton.setOnClickListener { iniciarNovaBusca() }
 
         sharedViewModel = ViewModelProvider(requireActivity())[SharedModelViewModel::class.java]
         sharedViewModel.pontuacao.observe(viewLifecycleOwner) { textoPontos.text = "Pontos: $it" }
@@ -257,6 +261,9 @@ class CameraFragment : Fragment() {
         // mesmo quando a prévia da câmera consome os eventos de toque.
         layer.isClickable = true
         layer.setOnTouchListener { _, event ->
+            // Com uma guitarra descoberta, os toques ficam livres para o SceneView
+            // reconhecer arraste, rotação e escala do ModelNode.
+            if (descobertaAtual != null) return@setOnTouchListener false
             if (sharedViewModel.jogoEncerrado.value == true) return@setOnTouchListener true
             when (event.actionMasked) {
                 MotionEvent.ACTION_DOWN -> {
@@ -830,24 +837,29 @@ class CameraFragment : Fragment() {
         textoExploracao.text = "Explore deslizando o dedo: ${(progresso * 100).toInt()}%"
         if (progresso >= 1f) {
             distanciaGesto = 0f
-            val disponiveis = guitarras.filter {
-                !sharedViewModel.respondidas.contains(it) && modelLocation(it) != null
-            }
+            // As guitarras podem reaparecer mesmo depois de responder ao quiz.
+            val disponiveis = guitarras.filter { modelLocation(it) != null }
             if (disponiveis.isNotEmpty()) revelarGuitarra(disponiveis.random())
             else textoExploracao.text = "Todas as guitarras já foram investigadas."
         }
     }
 
     private fun revelarGuitarra(arquivo: String) {
-        if (modelLocation(arquivo) == null || sharedViewModel.respondidas.contains(arquivo)) return
+        if (modelLocation(arquivo) == null) return
         descobertaAtual = arquivo
+        buscarOutraButton.visibility = View.GONE
+        investigarButton.visibility = View.VISIBLE
+        investigarButton.isEnabled = true
+        (overlay as? View)?.let { camada ->
+            camada.isClickable = false
+            camada.setOnTouchListener(null)
+        }
         currentModelFile = arquivo
         sharedViewModel.selectModel(arquivo)
         loadModel()
-        investigarButton.visibility = View.VISIBLE
-        investigarButton.isEnabled = true
-        textoExploracao.text = "Guitarra encontrada! Posicione e toque em Investigar."
+        textoExploracao.text = "Guitarra encontrada! Arraste, gire ou redimensione o modelo. Toque em Investigar para responder."
         investigarButton.bringToFront()
+        buscarOutraButton.bringToFront()
     }
 
     private fun abrirQuiz() {
@@ -902,11 +914,63 @@ class CameraFragment : Fragment() {
         } else {
             Toast.makeText(requireContext(), "Incorreto! Era: ${pergunta.correta}", Toast.LENGTH_LONG).show()
         }
-        descobertaAtual = null
+        // Mantém a guitarra na cena após a resposta para o jogador poder manipulá-la.
+        // A próxima busca só começa quando o botão for pressionado.
         investigarButton.visibility = View.GONE
         if (sharedViewModel.jogoEncerrado.value != true) {
-            textoExploracao.text = "Continue explorando para encontrar outra guitarra."
+            buscarOutraButton.visibility = View.VISIBLE
+            textoExploracao.text = if (correta) {
+                "Resposta correta! Você pode mexer na guitarra ou procurar outra."
+            } else {
+                "Resposta incorreta. Você pode observar a guitarra ou procurar outra."
+            }
+            buscarOutraButton.bringToFront()
         }
+    }
+
+    private fun iniciarNovaBusca() {
+        if (sharedViewModel.jogoEncerrado.value == true) return
+
+        // Remove o modelo atual e libera novamente a camada de exploração.
+        removeModel()
+        descobertaAtual = null
+        distanciaGesto = 0f
+        ultimoX = null
+        investigarButton.visibility = View.GONE
+        buscarOutraButton.visibility = View.GONE
+
+        (overlay as? View)?.let { camada ->
+            camada.isClickable = true
+            camada.setOnTouchListener { _, event ->
+                if (sharedViewModel.jogoEncerrado.value == true) return@setOnTouchListener true
+                when (event.actionMasked) {
+                    MotionEvent.ACTION_DOWN -> {
+                        ultimoX = event.x
+                        distanciaGesto = 0f
+                        true
+                    }
+                    MotionEvent.ACTION_MOVE -> {
+                        val anterior = ultimoX
+                        if (anterior != null) {
+                            registrarExploracao(kotlin.math.abs(event.x - anterior))
+                        }
+                        ultimoX = event.x
+                        true
+                    }
+                    MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
+                        ultimoX = null
+                        true
+                    }
+                    else -> true
+                }
+            }
+        }
+
+        placeButton?.apply {
+            text = if (mode == Mode.AR) "Posicionar" else "Centralizar"
+            isEnabled = false
+        }
+        textoExploracao.text = "Deslize o dedo para iniciar uma nova busca."
     }
 
     private fun encerrarJogo(motivo: String) {
